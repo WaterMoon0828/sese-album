@@ -16,6 +16,9 @@
   html,body{margin:0;background:var(--bg);color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
   button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  /* 鎖定右鍵／長按：不能另存、拖曳或選取 */
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  img,video{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;pointer-events:auto}
 
   /* 頂部 */
   header{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);
@@ -123,6 +126,10 @@
 const LIFF_ID = '2013231608-K9cZ4XZE';
 const API = 'https://script.google.com/macros/s/AKfycby5653CgtfFnddm4HLPpeyKAEb8wpqnNrx5SouKSVJueJYsQkk_ANuaPT0QySGD6uZm/exec';
 
+// ===== 鎖定右鍵、長按選單與拖曳 =====
+['contextmenu', 'dragstart', 'selectstart'].forEach(ev =>
+  document.addEventListener(ev, e => e.preventDefault(), { capture: true }));
+
 // ===== 小工具 =====
 const $ = (s, el = document) => el.querySelector(s);
 const ICON = {
@@ -178,7 +185,7 @@ const thumbCache = new Map(), thumbQueue = new Set();
   if (!r.ok) return showErr(r.err);
   SESS = r.sess;
   $('#title').textContent = r.title;
-  document.title = r.title + '｜相簿';
+  document.title = r.title; // LINE 上方標題列會顯示這個
   $('#subtitle').textContent = r.mode === 'TEMP' ? '🟡 24H 暫存模式・僅限群組成員' : '🟢 自動備份・僅限群組成員';
   $('#hdr').hidden = false;
   if (r.mode === 'TEMP') switchFolder('temp'); else switchFolder('main');
@@ -305,8 +312,8 @@ async function show(i) {
     if (!r.ok) { stage.innerHTML = `<div class="msg">${r.err === 'big' ? '檔案太大，無法在相簿內開啟。' : '載入失敗，請稍後再試。'}</div>`; return; }
     objUrl = URL.createObjectURL(b64Blob(r.data, r.mime));
     stage.innerHTML = k === 'vid'
-      ? `<video src="${objUrl}" controls playsinline autoplay></video>`
-      : `<img src="${objUrl}" alt=""><div class="hint">長按圖片可以儲存</div>`;
+      ? `<video src="${objUrl}" controls controlslist="nodownload noplaybackrate" disablepictureinpicture playsinline autoplay></video>`
+      : `<img src="${objUrl}" alt="" draggable="false">`;
   } catch (e) { if (tk === viewToken) stage.innerHTML = '<div class="msg">載入失敗，請檢查網路後再試。</div>'; }
 }
 $('#vClose').onclick = closeViewer;
@@ -334,7 +341,7 @@ $('#vDl').onclick = async () => {
     const url = URL.createObjectURL(b64Blob(r.data, r.mime));
     const a = document.createElement('a'); a.href = url; a.download = it.name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    toast(liff.isInClient() ? '若沒有開始下載，請長按圖片儲存' : '已開始下載');
+    toast('已開始下載');
   } catch (e) { toast('下載失敗，請稍後再試'); }
   btn.disabled = false; btn.querySelector('span').textContent = '下載原檔';
 };
